@@ -7,6 +7,34 @@ import { GLARE_FRAG, GLARE_VERT } from './shaders';
 import type { Quality } from './quality';
 
 /**
+ * Try progressively less demanding context settings: some browsers/GPUs refuse
+ * `powerPreference: 'high-performance'` (e.g. a busy discrete GPU, or too many open WebGL contexts).
+ */
+function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+  const attempts: THREE.WebGLRendererParameters[] = [
+    { powerPreference: 'high-performance' },
+    { powerPreference: 'default' },
+    { powerPreference: 'low-power', depth: true, stencil: false },
+  ];
+  let last: unknown;
+  for (const a of attempts) {
+    try {
+      return new THREE.WebGLRenderer({
+        canvas,
+        antialias: false,
+        alpha: false,
+        logarithmicDepthBuffer: true,
+        preserveDrawingBuffer: false,
+        ...a,
+      });
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw last;
+}
+
+/**
  * WebGL2 renderer with a logarithmic depth buffer (planet surfaces and 50 AU in one frustum),
  * a camera-relative world (the camera sits at the origin; everything else is placed relative to
  * it from float64 positions every frame), HDR + ACES tone mapping, bloom, and dynamic resolution.
@@ -32,14 +60,10 @@ export class Renderer {
   exposureBias = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.gl = new THREE.WebGLRenderer({
-      canvas,
-      antialias: false,
-      alpha: false,
-      logarithmicDepthBuffer: true,
-      powerPreference: 'high-performance',
-      preserveDrawingBuffer: false,
-    });
+    this.gl = createRenderer(canvas);
+    // the GPU can drop the context (driver reset, memory pressure on iOS): reload cleanly
+    canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+    canvas.addEventListener('webglcontextrestored', () => location.reload());
     this.gl.toneMapping = THREE.ACESFilmicToneMapping;
     this.gl.outputColorSpace = THREE.SRGBColorSpace;
     this.gl.setClearColor(0x000000, 1);
