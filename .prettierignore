@@ -1,0 +1,12 @@
+node_modules
+dist
+release
+coverage
+apps/desktop/web
+apps/mobile/ios
+apps/mobile/android
+packages/core/public/data
+package-lock.json
+apps/mobile/assets
+resources
+packages/core/public

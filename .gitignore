@@ -1,0 +1,40 @@
+# dependencies
+node_modules/
+# build output
+dist/
+release/
+apps/desktop/web/
+*.tsbuildinfo
+coverage/
+# mobile
+apps/mobile/ios/App/Pods/
+apps/mobile/ios/App/App/public/
+apps/mobile/ios/App/build/
+apps/mobile/ios/DerivedData/
+apps/mobile/android/build/
+apps/mobile/android/app/build/
+apps/mobile/android/.gradle/
+apps/mobile/android/app/src/main/assets/public/
+apps/mobile/android/local.properties
+apps/mobile/android/keystore.properties
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+*.p8
+*.ipa
+*.apk
+*.aab
+# env & OS
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+npm-debug.log*
+# texture sources (large raw downloads; only KTX2 outputs are committed via LFS)
+assets/textures-src/
+packages/core/public/basis/

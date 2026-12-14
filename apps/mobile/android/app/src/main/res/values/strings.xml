@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Orrery</string>
+    <string name="title_activity_main">Orrery</string>
+    <string name="package_name">com.gpmartello.orrery</string>
+    <string name="custom_url_scheme">com.gpmartello.orrery</string>
+</resources>

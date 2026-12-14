@@ -1,0 +1,67 @@
+/**
+ * Reference values from JPL Horizons (https://ssd.jpl.nasa.gov/horizons/), retrieved 2026-12.
+ *
+ * 1) Moon geocentric state, ICRF, geometric (no corrections), km — query:
+ *    COMMAND='301' EPHEM_TYPE=VECTORS CENTER='500@399' REF_PLANE=FRAME REF_SYSTEM=ICRF
+ *    VEC_TABLE=2 OUT_UNITS=KM-S TIME_TYPE=UT TLIST=2460409.25,2460676.5
+ *
+ * 2) Earth sub-solar point — query:
+ *    COMMAND='399' EPHEM_TYPE=OBSERVER CENTER='500@10' QUANTITIES='14,15' TIME_TYPE=UT
+ *    (observer at the Sun's centre; "ObsSub-LON/LAT", planetodetic, east-positive). Horizons
+ *    observer quantities are light-time corrected: they show Earth's orientation one light-time
+ *    (~499 s) earlier, which the test removes before comparing with the geometric sub-solar point.
+ */
+export const MOON_GEOCENTRIC = [
+  {
+    utc: '2024-04-08T18:00:00Z',
+    km: [3.404871697170317e5, 1.05806684392275e5, 4.811748506360468e4] as const,
+  },
+  {
+    utc: '2025-01-01T00:00:00Z',
+    km: [1.521168804862175e5, -3.077963400474213e5, -1.668651622442902e5] as const,
+  },
+];
+
+export const EARTH_SUBSOLAR_FROM_SUN = [
+  { utc: '2024-04-08T18:00:00Z', lon: 272.496724, latDetic: 7.637548 },
+  { utc: '2025-01-01T00:00:00Z', lon: 182.910398, latDetic: -23.136941 },
+];
+
+/**
+ * Satellite positions relative to the parent's centre, ICRF, geometric, km, at
+ * 2025-01-01 00:00:00 TDB (JD 2460676.5) — Horizons VECTORS, CENTER='500@<parent>99'.
+ * Used to calibrate the mean anomaly at epoch of the mean-element moons (see bodies.ts) and to
+ * bound their error in the tests.
+ */
+export const SATELLITES_2025 = {
+  phobos: [3.757291118024154e3, 8.219443235213519e3, 1.921039203910516e3],
+  deimos: [2.067505029890123e4, 9.763700793423386e3, -5.248553387051316e3],
+  amalthea: [1.44713433607578e5, -9.858276661367452e4, -4.573984097986024e4],
+  mimas: [1.564862372934625e5, 9.052836764104482e4, -2.289785731931379e4],
+  enceladus: [1.555517511412273e5, 1.78456321909989e5, -2.650685467555924e4],
+  tethys: [2.933420146372413e5, -6.24011659561746e3, -2.715083511323773e4],
+  dione: [-5.957584620043204e4, 3.716909295784e5, -2.208578638134833e4],
+  rhea: [3.551134874761125e5, -3.889323184913188e5, 9.145063092576119e2],
+  titan: [1.102993626211741e6, 4.349784130399434e5, -1.270531577222931e5],
+  iapetus: [-9.752603479457817e5, -3.443795100646917e6, -4.402750528603613e5],
+  ariel: [1.351735281168647e5, 7.039653374825844e3, -1.345724917178333e5],
+  umbriel: [-1.633656367424228e5, -2.117332655973987e4, 2.074108990319778e5],
+  titania: [2.214097339617636e5, 5.31249912512005e4, -3.715547513812146e5],
+  oberon: [-9.228849623589779e4, -1.33409398804479e5, 5.611449307062455e5],
+  miranda: [-3.710929482882094e4, -1.672064862281454e4, 1.231676155721298e5],
+  triton: [-2.851750608477305e5, -2.080321596873487e5, -3.544575513541158e4],
+  nereid: [-2.473172044020325e6, 8.073025397049892e5, 2.567435265511376e5],
+  charon: [1.428675836562588e4, 1.339908680244315e4, 4.834979652678105e2],
+} as const;
+export const SATELLITES_EPOCH_TDB_DAYS = 2460676.5 - 2451545.0;
+
+/** Independent check epoch, 2026-12-14 00:00:00 TDB (JD 2461388.5), not used for fitting. */
+export const SATELLITES_2026 = {
+  titan: [-3.874750655603053e5, -1.157066884974378e6, 1.119287695984584e5],
+  triton: [-2.445734309149409e5, -5.23401130833114e4, 2.515457538724359e5],
+  mimas: [-1.590374448057485e5, -9.940318499414204e4, 2.336750887265224e4],
+  phobos: [1.373945924066893e3, -8.036003926267149e3, -4.729730141133279e3],
+  miranda: [-1.109329866891977e5, 4.759651812092198e4, -4.78865104680542e4],
+  titania: [4.020901909348364e5, -1.225757627696387e5, 1.155986064604573e5],
+} as const;
+export const SATELLITES_2026_EPOCH_TDB_DAYS = 2461388.5 - 2451545.0;

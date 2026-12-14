@@ -1,0 +1,27 @@
+{
+  "name": "@orrery/desktop",
+  "productName": "Orrery",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Orrery — an immersive, scientifically accurate 3D explorer of the real Solar System.",
+  "author": "Giovanni Pio Martello",
+  "license": "MIT",
+  "main": "src/main.cjs",
+  "scripts": {
+    "copy-web": "node scripts/copy-web.cjs",
+    "dev": "cross-env ORRERY_DEV_URL=http://localhost:5173 electron .",
+    "start": "npm run copy-web && electron .",
+    "dist:mac": "npm run copy-web && electron-builder --mac --universal --publish never",
+    "dist:win": "npm run copy-web && electron-builder --win --x64 --publish never",
+    "dist:dir": "npm run copy-web && electron-builder --dir --publish never"
+  },
+  "dependencies": {
+    "electron-store": "^8.2.0",
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "cross-env": "^10.1.0",
+    "electron": "45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

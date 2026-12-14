@@ -1,0 +1,53 @@
+# electron-builder configuration — https://www.electron.build/configuration
+appId: com.gpmartello.orrery
+productName: Orrery
+copyright: Copyright © 2026 Giovanni Pio Martello
+directories:
+  output: release
+  buildResources: build
+files:
+  - src/**
+  - web/**
+  - package.json
+asar: true
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+
+mac:
+  target:
+    - target: dmg
+      arch: [universal]
+    - target: zip # required by electron-updater on macOS
+      arch: [universal]
+  category: public.app-category.education
+  icon: build/icon.icns
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # turned on from the release workflow (-c.mac.notarize=true) when the Apple secrets exist
+  notarize: false
+dmg:
+  title: ${productName} ${version}
+  window: { width: 540, height: 380 }
+  contents:
+    - { x: 140, y: 190 }
+    - { x: 400, y: 190, type: link, path: /Applications }
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.ico
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Orrery
+
+publish:
+  provider: github
+  owner: johnh-04
+  repo: orrery
+  releaseType: release

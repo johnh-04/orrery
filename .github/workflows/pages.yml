@@ -1,0 +1,57 @@
+name: Deploy PWA to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # With a custom domain (packages/core/public/CNAME) the site lives at "/", otherwise at /orrery/
+      - name: Choose base path
+        run: |
+          if [ -f packages/core/public/CNAME ]; then echo "ORRERY_BASE=/" >> "$GITHUB_ENV"; else echo "ORRERY_BASE=/${{ github.event.repository.name }}/" >> "$GITHUB_ENV"; fi
+
+      - name: Build PWA
+        run: npm run build:pages
+
+      - name: SPA fallback
+        run: cp packages/core/dist/index.html packages/core/dist/404.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: packages/core/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

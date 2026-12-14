@@ -1,0 +1,57 @@
+{
+  "name": "orrery",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Orrery — an immersive, scientifically accurate 3D explorer of the real Solar System.",
+  "license": "MIT",
+  "author": "Giovanni Pio Martello",
+  "homepage": "https://johnh-04.github.io/orrery/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/johnh-04/orrery.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/core",
+    "apps/desktop",
+    "apps/mobile"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @orrery/core",
+    "dev:desktop": "npm run dev -w @orrery/desktop",
+    "build:web": "npm run build -w @orrery/core",
+    "build:pages": "npm run build:pages -w @orrery/core",
+    "build:app": "npm run build:app -w @orrery/core",
+    "preview": "npm run preview -w @orrery/core",
+    "dist:mac": "npm run build:app && npm run dist:mac -w @orrery/desktop",
+    "dist:win": "npm run build:app && npm run dist:win -w @orrery/desktop",
+    "cap:sync": "npm run build:app && npm run sync -w @orrery/mobile",
+    "cap:ios": "npm run build:app && npm run ios -w @orrery/mobile",
+    "cap:android": "npm run build:app && npm run android -w @orrery/mobile",
+    "android:apk": "npm run cap:sync && npm run apk -w @orrery/mobile",
+    "android:aab": "npm run cap:sync && npm run aab -w @orrery/mobile",
+    "icons": "node scripts/icons.mjs",
+    "stars": "node scripts/build-stars.mjs",
+    "textures": "node scripts/textures.mjs",
+    "version:sync": "node scripts/version-sync.mjs",
+    "typecheck": "npm run typecheck -w @orrery/core",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test -w @orrery/core"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "eslint": "^9.39.0",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^16.5.0",
+    "png2icons": "^2.0.1",
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.75.0"
+  }
+}
