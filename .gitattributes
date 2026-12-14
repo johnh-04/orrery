@@ -3,8 +3,6 @@
 *.cmd text eol=crlf
 
 # Git LFS — large source images (the shipped .ktx2 textures are small enough for plain git)
-packages/core/public/textures/**/*.jpg filter=lfs diff=lfs merge=lfs -text
-packages/core/public/textures/**/*.png filter=lfs diff=lfs merge=lfs -text
 
 # generated / binary
 *.icns binary

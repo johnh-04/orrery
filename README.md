@@ -63,7 +63,6 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 - **Node.js 24** (Capacitor 9's CLI requires it; the web and desktop builds also work on Node 22)
 - macOS builds: a Mac with Xcode (latest stable) for iOS; any Mac for the `.dmg`
 - Android: Android Studio (or the SDK) and **JDK 21** (required by Capacitor 9 / Android Gradle Plugin 9)
-- Optional: [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) (`toktx`) for 8K texture conversion
 
 ```bash
 git clone https://github.com/johnh-04/orrery.git
@@ -162,16 +161,15 @@ set the domain in Settings → Pages. With the CNAME file present the workflow b
 
 ## Textures
 
-Real NASA maps (Blue Marble, Black Marble, Blue Marble clouds, LRO Moon, Mars, Jupiter, Saturn, the
-Galilean moons, Saturn's and Uranus' moons, Triton, Pluto, Charon) ship as KTX2/Basis ETC1S in two
-tiers: `hi` (4K, desktop) and `lo` (2K, phones). They load lazily when a body is large on screen,
-are cached by the service worker on first use (offline afterwards) and are disposed when a body has
-been tiny for a while (iOS WebGL memory limits). Bodies without a public-domain map use procedural
-shaders. Sources and credits: [CREDITS.md](CREDITS.md).
+Real NASA/USGS maps — Blue Marble NG (8K), Black Marble city lights, Blue Marble clouds, LRO Moon,
+MESSENGER Mercury, Viking Mars, Cassini Jupiter, the Galilean moons, Saturn's moons, Triton, Pluto
+and more — in two tiers: `hi` = JPEG 4K (8K for Earth) for desktops and tablets, `lo` = KTX2/Basis
+2K for phones (GPU-compressed). They load lazily when a body is large on screen, are cached by the
+service worker on first use (offline afterwards) and are released when a body has been tiny for a
+while. Bodies without a public-domain map use procedural shaders. Sources: [CREDITS.md](CREDITS.md).
 
 To regenerate or add maps put equirectangular images in `assets/textures-src/<key>.jpg|png` and run
-`npm run textures` (uses `toktx` if installed — which also enables 8K Earth maps — otherwise a
-bundled WASM encoder).
+`npm run textures`.
 
 ## Controls
 

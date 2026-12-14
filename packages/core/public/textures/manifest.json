@@ -1,4 +1,8 @@
 {
+  "formats": {
+    "hi": "jpg",
+    "lo": "ktx2"
+  },
   "hi": [
     "ariel_day",
     "callisto_day",
@@ -16,6 +20,7 @@
     "io_day",
     "jupiter_day",
     "mars_day",
+    "mercury_day",
     "mimas_day",
     "miranda_day",
     "moon_day",
@@ -48,6 +53,7 @@
     "io_day",
     "jupiter_day",
     "mars_day",
+    "mercury_day",
     "mimas_day",
     "miranda_day",
     "moon_day",

@@ -2,7 +2,9 @@ import * as THREE from 'three';
 
 /**
  * Unit sphere in body-fixed axes: +Z = north pole, +X = prime meridian (lon 0), +Y = 90° E.
- * UVs follow equirectangular maps centred on longitude 0 (u = 0 at 180° W, v = 0 at the south pole).
+ * UVs follow equirectangular maps centred on longitude 0 (u = 0 at 180° W) with v = 0 at the NORTH pole:
+ * textures are uploaded without a Y flip (KTX2 cannot be flipped on upload), so image row 0 — the
+ * top of the map, north — is v = 0.
  * Scale the mesh by the body's semi-axes to get an ellipsoid.
  */
 export function bodySphere(segments: number): THREE.BufferGeometry {
@@ -23,7 +25,7 @@ export function bodySphere(segments: number): THREE.BufferGeometry {
       const z = Math.sin(lat);
       pos.push(x, y, z);
       nor.push(x, y, z);
-      uv.push(u, v);
+      uv.push(u, 1 - v);
     }
   }
   const row = lonSeg + 1;

@@ -15,6 +15,7 @@ export interface ElectronBridge {
   onUpdateDownloaded(cb: (info: { version: string }) => void): void;
   installUpdate(): void;
   toggleFullscreen(): void;
+  toggleMaximize?(): void;
 }
 
 export interface Native {

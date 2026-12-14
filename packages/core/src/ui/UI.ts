@@ -57,6 +57,7 @@ export class UI {
   readonly root = h('div', 'ui');
   private info = h('section', 'info glass');
   private filters = h('nav', 'filters glass');
+  private quick = h('nav', 'quickbar glass');
   private card = h('section', 'card glass');
   private tree = h('section', 'tree glass collapsed');
   private timebar = h('section', 'timebar glass');
@@ -77,6 +78,11 @@ export class UI {
   private playBtn!: HTMLButtonElement;
   private slider!: HTMLInputElement;
   private eventsSel!: HTMLSelectElement;
+  private dateInput!: HTMLInputElement;
+  private infoBody = h('div', 'info-body');
+  private infoActions = h('div', 'info-actions');
+  private infoFor = '';
+  private lastInfoHtml = '';
   private fadeTimer = 0;
   layout: 'desktop' | 'phone' = 'desktop';
 
@@ -99,6 +105,7 @@ export class UI {
     this.root.append(
       this.info,
       this.filters,
+      this.quick,
       this.card,
       this.tree,
       treeToggle,
@@ -116,6 +123,7 @@ export class UI {
     this.shutter.onclick = () => api.shoot();
     this.photoExit.onclick = () => api.photoMode(false);
     this.buildFilters();
+    this.buildQuickbar();
     this.buildTree();
     this.buildTimebar();
     this.buildModes();
@@ -128,6 +136,9 @@ export class UI {
 
   setLayout(l: 'desktop' | 'phone'): void {
     this.layout = l;
+    // desktop: the quick bar is the first row of the time bar (never overlaps); phone: top chip row
+    if (l === 'desktop') this.timebar.prepend(this.quick);
+    else this.root.append(this.quick);
     this.root.classList.toggle('layout-desktop', l === 'desktop');
     this.root.classList.toggle('layout-phone', l === 'phone');
   }
@@ -148,6 +159,38 @@ export class UI {
       };
       this.filters.append(b);
     }
+  }
+
+  // ---------- quick navigation: one click to the Sun, the planets and Pluto ----------
+  private buildQuickbar() {
+    const all = h('button', 'btn quick-btn', '☰ All');
+    all.title = 'All bodies and search (⌘F / Ctrl+F)';
+    all.onclick = () => this.toggleTree();
+    this.quick.append(all);
+    const ids = [
+      'sun',
+      'mercury',
+      'venus',
+      'earth',
+      'mars',
+      'jupiter',
+      'saturn',
+      'uranus',
+      'neptune',
+      'pluto',
+    ];
+    for (const id of ids) {
+      const b = BODIES.find((x) => x.id === id)!;
+      const btn = h('button', 'btn quick-btn', esc(b.name));
+      btn.dataset.id = id;
+      btn.title = b.key ? `${b.name} (${b.key})` : b.name;
+      btn.onclick = () => this.api.flyTo(id);
+      this.quick.append(btn);
+    }
+    const home = h('button', 'btn quick-btn', '⌂ Overview');
+    home.title = 'Whole Solar System (Esc)';
+    home.onclick = () => this.api.overview();
+    this.quick.append(home);
   }
 
   // ---------- system tree + search ----------
@@ -228,9 +271,9 @@ export class UI {
     presets.innerHTML =
       '<option value="">Speed…</option>' +
       RATES.map((r) => `<option value="${r}">${formatRate(r)}</option>`).join('');
-    const date = h('input');
+    const date = (this.dateInput = h('input'));
     date.type = 'datetime-local';
-    date.step = '1';
+    date.step = '60';
     date.title = 'Date and time (UTC)';
     this.eventsSel = h('select');
     this.eventsSel.innerHTML = '<option value="">Events…</option>';
@@ -292,6 +335,9 @@ export class UI {
     this.dateEl.textContent = formatUTC(c.utcMs);
     this.rateEl.textContent = c.paused ? 'paused' : formatRate(c.rate);
     this.playBtn.textContent = c.paused ? '▶' : '❚❚';
+    // the date field always shows the simulation time (today by default), unless being edited
+    if (document.activeElement !== this.dateInput)
+      this.dateInput.value = new Date(c.utcMs).toISOString().slice(0, 16);
     const lv = c.rate === 0 ? 0 : Math.sign(c.rate) * Math.log10(Math.abs(c.rate));
     if (document.activeElement !== this.slider) this.slider.value = String(lv);
   }
@@ -316,6 +362,9 @@ export class UI {
     mk('const', 'Constellations', s.showConstellations, () =>
       this.api.updateSettings({ showConstellations: !this.api.settings.showConstellations }),
     );
+    mk('sound', s.muted ? '♪ Sound off' : '♪ Sound on', !s.muted, () =>
+      this.api.updateSettings({ muted: !this.api.settings.muted }),
+    );
     mk('photo', 'Photo', false, () => this.api.photoMode(true));
     mk('settings', 'Settings', false, () => this.openSettings());
   }
@@ -324,6 +373,8 @@ export class UI {
     this.modeButtons.orbits.classList.toggle('active', s.showOrbits);
     this.modeButtons.labels.classList.toggle('active', s.showLabels);
     this.modeButtons.const.classList.toggle('active', s.showConstellations);
+    this.modeButtons.sound.classList.toggle('active', !s.muted);
+    this.modeButtons.sound.textContent = s.muted ? '♪ Sound off' : '♪ Sound on';
   }
 
   // ---------- settings ----------
@@ -403,6 +454,7 @@ export class UI {
         (v) => up({ quality: v as Settings['quality'] }),
       );
       range('Exposure', s.exposure, -3, 3, 0.1, (v) => up({ exposure: v }));
+      range('Night-side visibility', s.nightFill, 0, 0.3, 0.01, (v) => up({ nightFill: v }));
       select(
         'Units',
         s.units,
@@ -517,6 +569,8 @@ export class UI {
   // ---------- selection ----------
   setSelected(id: string | null): void {
     this.selected = id;
+    for (const b of this.quick.querySelectorAll<HTMLButtonElement>('.quick-btn'))
+      b.classList.toggle('active', !!id && b.dataset.id === id);
     this.renderTree();
     if (!id) {
       this.card.style.display = 'none';
@@ -611,12 +665,15 @@ export class UI {
     html += sec('Now') + kv(rows);
     html +=
       sec('Facts') + `<ul class="facts">${b.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>`;
-    if (this.layout === 'phone') {
-      html += `<div class="card-actions" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px"></div>`;
+    // only touch the DOM when something visible changed (keeps scrolling, hover and taps intact)
+    if (html !== this.lastInfoHtml) {
+      this.infoBody.innerHTML = html;
+      this.lastInfoHtml = html;
     }
-    this.info.innerHTML = html;
-    if (this.layout === 'phone') {
-      const a = this.info.querySelector('.card-actions')!;
+    if (!this.infoBody.isConnected) this.info.append(this.infoBody, this.infoActions);
+    if (this.infoFor !== b.id) {
+      this.infoFor = b.id;
+      this.infoActions.innerHTML = '';
       for (const [label, fn] of [
         ['Fly to', () => this.api.flyTo(b.id)],
         ['Follow', () => this.api.follow(b.id)],
@@ -625,7 +682,7 @@ export class UI {
       ] as [string, () => void][]) {
         const btn = h('button', 'btn', label);
         btn.onclick = fn;
-        a.append(btn);
+        this.infoActions.append(btn);
       }
     }
     void earthState;
@@ -698,7 +755,7 @@ export class UI {
   }
 }
 
-function stepRate(rate: number, dir: 1 | -1): number {
+export function stepRate(rate: number, dir: 1 | -1): number {
   const sign = rate < 0 ? -1 : 1;
   const mags = RATES.filter((r) => r > 0);
   const a = Math.abs(rate);

@@ -63,17 +63,22 @@ uniform float uRingScale; // display km per true km (visual scale)
 
 float angBetween(vec3 a, vec3 b) { return atan(length(cross(a, b)), dot(a, b)); }
 
+// anti-aliasing width (km) for ring edges: the ring shader sets it from the pixel footprint
+float gRingAA = 150.0;
+float band(float R, float a, float b) {
+  return smoothstep(a - gRingAA, a + gRingAA, R) * (1.0 - smoothstep(b - gRingAA, b + gRingAA, R));
+}
 float ringDensity(float r, float style) {
   // radial optical-depth profiles (procedural fallback), r normalised 0..1 across the ring span
   if (style < 0.5) {
     // Saturn: D (faint), C, B (dense), Cassini Division, A with Encke gap, F ring
     float R = mix(66900.0, 140300.0, r);
     float d = 0.0;
-    d += 0.05 * step(66900.0, R) * step(R, 74500.0);
-    d += 0.22 * step(74658.0, R) * step(R, 92000.0);
-    d += 0.92 * step(92000.0, R) * step(R, 117580.0) * (0.85 + 0.15 * sin(R * 0.00045));
-    d += 0.12 * step(117580.0, R) * step(R, 122170.0);
-    d += 0.62 * step(122170.0, R) * step(R, 136775.0) * (1.0 - 0.95 * step(133400.0, R) * step(R, 133730.0));
+    d += 0.05 * band(R, 66900.0, 74500.0);
+    d += 0.22 * band(R, 74658.0, 92000.0);
+    d += 0.92 * band(R, 92000.0, 117580.0) * (0.85 + 0.15 * sin(R * 0.00045));
+    d += 0.12 * band(R, 117580.0, 122170.0);
+    d += 0.62 * band(R, 122170.0, 136775.0) * (1.0 - 0.95 * band(R, 133400.0, 133730.0));
     d += 0.5 * smoothstep(139900.0, 140180.0, R) * (1.0 - smoothstep(140180.0, 140400.0, R));
     return clamp(d, 0.0, 1.0);
   } else if (style < 1.5) {
@@ -87,9 +92,9 @@ float ringDensity(float r, float style) {
   // Neptune: Galle (broad faint), Le Verrier, Lassell, Arago, Adams (with arcs)
   float R = mix(40900.0, 63000.0, r);
   float d = 0.0;
-  d += 0.05 * step(40900.0, R) * step(R, 42900.0);
+  d += 0.05 * band(R, 40900.0, 42900.0);
   d += 0.25 * (1.0 - smoothstep(30.0, 60.0, abs(R - 53200.0)));
-  d += 0.04 * step(53200.0, R) * step(R, 57200.0);
+  d += 0.04 * band(R, 53200.0, 57200.0);
   d += 0.3 * (1.0 - smoothstep(20.0, 50.0, abs(R - 62932.0)));
   return clamp(d, 0.0, 0.6);
 }
@@ -174,6 +179,7 @@ uniform float uShine;
 uniform vec3 uAtmoColor;
 uniform float uAtmoStrength;
 uniform float uCityLights;
+uniform float uFill;       // night-side fill (fraction of daylight): a viewing aid, not physics
 varying vec3 vPosW;
 varying vec3 vNormalW;
 varying vec3 vBody;
@@ -266,7 +272,7 @@ void main() {
   // specular glint from oceans
   if (ocean > 0.0) {
     vec3 H = normalize(L + V);
-    float spec = pow(max(dot(N, H), 0.0), 350.0) * 2.5 * ocean;
+    float spec = pow(max(dot(N, H), 0.0), 600.0) * 1.0 * ocean;
     col += sun * spec * vis * step(0.0, NdL);
   }
   // earthshine / planetshine on the night side
@@ -274,8 +280,10 @@ void main() {
 
   // night-side lights
   float night = 1.0 - smoothstep(-0.12, 0.08, NdL);
+  // fill: a soft, view-facing light on the unlit side so its features stay readable
+  col += albedo * uIrradiance * uFill * (0.35 + 0.65 * mu) * (1.0 - smoothstep(-0.05, 0.25, NdL));
   if (uHasNight > 0.5) {
-    col += texture2D(uNight, vUv).rgb * night * 1.6;
+    col += texture2D(uNight, vUv).rgb * night * 3.0 * (1.0 - ocean * 0.8);
   } else if (uCityLights > 0.5) {
     float cities = smoothstep(0.7, 0.9, fbm(vBody * 90.0)) * smoothstep(0.5, 0.75, fbm(vBody * 7.0)) * land * (1.0 - smoothstep(0.65, 0.75, abs(vBody.z)));
     col += vec3(1.0, 0.72, 0.38) * cities * night * 0.35;
@@ -285,7 +293,7 @@ void main() {
   if (uAtmoStrength > 0.0) {
     float fres = pow(1.0 - mu, 3.0);
     float lit = smoothstep(-0.25, 0.35, NdL);
-    col += uAtmoColor * fres * lit * uAtmoStrength * uIrradiance * 0.6 * vis;
+    col += uAtmoColor * fres * lit * uAtmoStrength * uIrradiance * 0.25 * vis;
   }
   gl_FragColor = vec4(col, 1.0);
 }
@@ -340,7 +348,7 @@ void main() {
   float lit = smoothstep(-0.35, 0.4, dot(N, L));
   // forward scattering brightens the limb toward the Sun
   float fwd = pow(max(dot(-V, L), 0.0), 6.0) * 2.0;
-  vec3 col = uAtmoColor * uAtmoStrength * uIrradiance * rim * (lit + fwd * rim);
+  vec3 col = uAtmoColor * uAtmoStrength * uIrradiance * 0.45 * rim * (lit + fwd * rim);
   gl_FragColor = vec4(col, 1.0);
 }
 `;
@@ -348,9 +356,9 @@ void main() {
 export const RING_VERT = /* glsl */ `
 ${LOGDEPTH_V}
 varying vec3 vPosW;
-varying float vR;
+varying vec2 vLocal;
 void main() {
-  vR = length(position.xy); // geometry is built in true km; the mesh scale applies visual scale
+  vLocal = position.xy; // geometry is built in true km; the mesh scale applies visual scale
   vec4 w = modelMatrix * vec4(position, 1.0);
   vPosW = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
@@ -365,10 +373,13 @@ uniform float uPlanetRadius;
 uniform float uIrradiance;
 uniform vec3 uRingColor;
 varying vec3 vPosW;
-varying float vR;
+varying vec2 vLocal;
 ${SHADOWS}
 void main() {
   #include <logdepthbuf_fragment>
+  // radius per fragment (interpolating a per-vertex length is wrong across the annulus)
+  float vR = length(vLocal);
+  gRingAA = max(fwidth(vR) * 0.75, 20.0);
   float a = ringOpacityAt(vR);
   if (a <= 0.003) discard;
   vec3 L = normalize(uSunPos - vPosW);

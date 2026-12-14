@@ -76,7 +76,7 @@ void main() {
   float clouds = 0.55 + 0.45 * fbm(p);
   float dust = smoothstep(0.45, 0.7, fbm(p * 2.0 + 3.0)) * exp(-pow(b / 0.05, 2.0)) * 0.8;
   float I = (band * centre * clouds + bulge) * (1.0 - dust);
-  vec3 col = mix(vec3(0.55, 0.6, 0.8), vec3(1.0, 0.85, 0.65), exp(-(l * l) / 0.6));
+  vec3 col = mix(vec3(0.6, 0.66, 0.85), vec3(0.95, 0.88, 0.78), exp(-(l * l) / 0.6));
   gl_FragColor = vec4(col * I * uIntensity, 1.0);
 }
 `;
@@ -233,7 +233,7 @@ export class Sky {
     const comp = 1 / Math.pow(exposure, 0.92);
     this.starMat.uniforms.uIntensity.value = 1.4 * comp;
     this.starMat.uniforms.uPixelRatio.value = pixelRatio;
-    this.mwMat.uniforms.uIntensity.value = 0.045 * comp;
+    this.mwMat.uniforms.uIntensity.value = 0.03 * comp;
     // line overlays: cancel exposure completely
     (this.constellationLines.material as THREE.LineBasicMaterial).color
       .setRGB(0.12, 0.2, 0.35)

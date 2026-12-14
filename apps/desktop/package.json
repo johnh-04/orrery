@@ -1,7 +1,7 @@
 {
   "name": "@orrery/desktop",
   "productName": "Orrery",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Orrery — an immersive, scientifically accurate 3D explorer of the real Solar System.",
   "author": "Giovanni Pio Martello",

@@ -5,6 +5,8 @@ export interface Settings {
   quality: 'auto' | QualityName;
   /** exposure bias in EV */
   exposure: number;
+  /** night-side fill light (0 = physically dark night side) */
+  nightFill: number;
   units: 'km' | 'au';
   sensitivity: number;
   gyro: boolean;
@@ -33,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   scale: 'true',
   quality: 'auto',
   exposure: 0,
+  nightFill: 0.08,
   units: 'km',
   sensitivity: 1,
   gyro: false,

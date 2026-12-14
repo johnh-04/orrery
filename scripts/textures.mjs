@@ -1,84 +1,122 @@
 #!/usr/bin/env node
 /**
- * Texture pipeline: source maps → KTX2 (Basis Universal ETC1S + mipmaps) in two tiers.
+ * Texture pipeline: source maps → two tiers of runtime textures.
  *
- *   npm run textures            # all sources in assets/textures-src/
+ *   npm run textures            # every source in assets/textures-src/
  *   npm run textures -- moon    # only keys containing "moon"
  *
- * Sources: assets/textures-src/<key>.<jpg|png|tif> — equirectangular, longitude 0 at the centre
- * (see CREDITS.md for where each one comes from). Derived maps:
- *   earth_spec   ← computed from earth_day (white = ocean) when no earth_spec source exists
- *   earth_night  ← city lights extracted from the Black Marble (the dim land is removed)
- *   partial maps (Voyager coverage: Uranian moons, Triton) → unmapped black areas are filled with the
- *                 mean surface colour, so they look neutral instead of black
- * Output: packages/core/public/textures/{hi,lo}/<key>.ktx2 + textures/manifest.json
- * "hi" = 4K (8K for Earth when toktx is installed), desktop; "lo" = 2K (phones).
+ * Tiers
+ *   hi  JPEG, 4096 px wide (8192 for Earth's day map) — desktop and tablets: sharp, no block artefacts
+ *   lo  KTX2 / Basis ETC1S, 2048 px — phones: GPU-compressed, a fraction of the memory
  *
- * Encoder: KTX-Software's `toktx` when installed, otherwise the bundled WASM encoder (ktx2-encoder).
+ * Sources: assets/textures-src/<key>.<jpg|png|tif>, equirectangular. The renderer's convention is
+ * east-positive longitude with 0° at the centre of the image and north at the top; the per-key
+ * corrections below bring each NASA/USGS product to it (see CREDITS.md for every source):
+ *   ROLL     maps centred on 180° (Cassini/Schenk mosaics, New Horizons Pluto, USGS Galilean mosaics)
+ *   DESAT    Schenk 2014 "enhanced colour" mosaics (and the over-saturated Saturn map), pulled back toward grey
+ *   GAPS     unimaged regions (black in the source) filled with the map's mean colour, feathered
+ *   earth_night  city lights extracted from the Black Marble (dim land removed, warm tint)
+ *   earth_spec   ocean mask derived from earth_day when no source exists
+ *
+ * Output: packages/core/public/textures/{hi,lo}/ + textures/manifest.json
  */
 import sharp from 'sharp';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, resolve, extname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { tmpdir } from 'node:os';
+import { encodeToKTX2 } from 'ktx2-encoder';
 
 sharp.cache(false);
+sharp.concurrency(2);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = resolve(root, 'assets/textures-src');
 const OUT = resolve(root, 'packages/core/public/textures');
 const filter = process.argv[2];
-const LINEAR = (k) => k.endsWith('_spec') || k.endsWith('_clouds');
-const PARTIAL = new Set([
-  'miranda_day',
-  'ariel_day',
-  'umbriel_day',
-  'titania_day',
-  'oberon_day',
-  'triton_day',
-]);
 
-let toktx = false;
-try {
-  execFileSync('toktx', ['--version'], { stdio: 'ignore' });
-  toktx = true;
-} catch {
-  /* fall back to WASM */
-}
-const { encodeToKTX2 } = toktx ? {} : await import('ktx2-encoder');
-// the WASM encoder accepts at most ~12 Mpix, so 8K Earth maps need toktx
-const MAX = { hi: (k) => (k.startsWith('earth_') && toktx ? 8192 : 4096), lo: () => 2048 };
+const HI_WIDTH = (k) => (k === 'earth_day' ? 8192 : 4096);
+const LO_WIDTH = 2048;
+const LINEAR = (k) => k.endsWith('_spec') || k.endsWith('_clouds');
+const ROLL = new Set([
+  'pluto_day',
+  'iapetus_day',
+  'mimas_day',
+  'enceladus_day',
+  'tethys_day',
+  'dione_day',
+  'rhea_day',
+  'triton_day',
+  'europa_day',
+  'ganymede_day',
+  'callisto_day',
+]);
+// saturn_day: the NASA 3D Resources map is strongly over-saturated; real Saturn is a pale beige
+const DESAT = {
+  saturn_day: 0.65,
+  mimas_day: 0.5,
+  enceladus_day: 0.5,
+  tethys_day: 0.5,
+  dione_day: 0.5,
+  rhea_day: 0.5,
+  iapetus_day: 0.5,
+  triton_day: 0.5,
+};
+const GAPS = {
+  pluto_day: 12,
+  mercury_day: 8,
+  europa_day: 8,
+  ganymede_day: 8,
+  callisto_day: 8,
+  triton_day: 10,
+  miranda_day: 10,
+  ariel_day: 10,
+  umbriel_day: 10,
+  titania_day: 10,
+  oberon_day: 10,
+};
 
 if (!existsSync(SRC)) {
   console.error(`No sources: create ${SRC} (see CREDITS.md).`);
   process.exit(1);
 }
 
-/** Returns raw RGBA for a key, applying the derivations described above. */
-async function load(key, file) {
-  const img = sharp(file, { limitInputPixels: false });
+const pot = (w) => 2 ** Math.ceil(Math.log2(w));
+
+/** Decode a source to RGBA at `width` (2:1), applying the per-key corrections. */
+async function load(key, file, width) {
+  const meta = await sharp(file, { limitInputPixels: false }).metadata();
+  const w = Math.min(width, pot(meta.width));
+  const h = w / 2;
+  let { data } = await sharp(file, { limitInputPixels: false })
+    .resize(w, h, { fit: 'fill', kernel: 'lanczos3' })
+    .toColourspace('srgb')
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
   if (key === 'earth_night') {
-    // keep only the lights: luminance above the land glow, warm sodium tint
-    const { data, info } = await img.removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    const out = Buffer.alloc(info.width * info.height * 4);
-    for (let i = 0, j = 0; i < data.length; i += 3, j += 4) {
+    for (let i = 0; i < data.length; i += 4) {
       const l = (0.3 * data[i] + 0.59 * data[i + 1] + 0.11 * data[i + 2]) / 255;
-      const v = Math.max(0, Math.min(1, (l - 0.22) / 0.55));
-      out[j] = 255 * v;
-      out[j + 1] = 200 * v;
-      out[j + 2] = 120 * v;
-      out[j + 3] = 255;
+      const v = Math.max(0, Math.min(1, (l - 0.2) / 0.5));
+      data[i] = 255 * v;
+      data[i + 1] = 205 * v;
+      data[i + 2] = 130 * v;
     }
-    return { data: out, width: info.width, height: info.height };
   }
-  const { data, info } = await img.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  if (PARTIAL.has(key)) {
+  if (DESAT[key]) {
+    const k = DESAT[key];
+    for (let i = 0; i < data.length; i += 4) {
+      const l = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      for (let c = 0; c < 3; c++) data[i + c] = data[i + c] + (l - data[i + c]) * k;
+    }
+  }
+  if (GAPS[key] !== undefined) {
+    const floor = GAPS[key] * 3;
     let r = 0,
       g = 0,
       b = 0,
       n = 0;
     for (let i = 0; i < data.length; i += 4)
-      if (data[i] + data[i + 1] + data[i + 2] > 30) {
+      if (data[i] + data[i + 1] + data[i + 2] > floor) {
         r += data[i];
         g += data[i + 1];
         b += data[i + 2];
@@ -88,119 +126,115 @@ async function load(key, file) {
     g /= n;
     b /= n;
     for (let i = 0; i < data.length; i += 4) {
-      const s = data[i] + data[i + 1] + data[i + 2];
-      const t = Math.min(1, s / 30); // soft blend at the coverage edge
+      const t = Math.min(1, (data[i] + data[i + 1] + data[i + 2]) / (floor * 2));
       data[i] = data[i] * t + r * (1 - t);
       data[i + 1] = data[i + 1] * t + g * (1 - t);
       data[i + 2] = data[i + 2] * t + b * (1 - t);
     }
   }
-  return { data, width: info.width, height: info.height };
+  if (ROLL.has(key)) {
+    const rolled = Buffer.alloc(data.length);
+    const row = w * 4,
+      half = (w / 2) * 4;
+    for (let y = 0; y < h; y++) {
+      const o = y * row;
+      data.copy(rolled, o + half, o, o + half);
+      data.copy(rolled, o, o + half, o + row);
+    }
+    data = rolled;
+  }
+  return { data, width: w, height: h };
 }
 
 /** Ocean mask from a Blue Marble day map: dark, blue-dominant pixels. */
 function specFromDay(day) {
-  const out = Buffer.alloc(day.width * day.height * 4);
+  const out = Buffer.alloc(day.data.length);
   for (let i = 0; i < day.data.length; i += 4) {
     const [r, g, b] = [day.data[i], day.data[i + 1], day.data[i + 2]];
-    const water = b > r * 1.15 && b > g * 0.95 && r + g + b < 330 ? 255 : 0;
+    const water = b > r * 1.1 && b >= g * 0.9 && r + g + b < 300 ? 255 : 0;
     out[i] = out[i + 1] = out[i + 2] = water;
     out[i + 3] = 255;
   }
   return { data: out, width: day.width, height: day.height };
 }
 
-async function encode(key, rgba, tier) {
-  // power-of-two sizes (2:1): block-compressed GPU formats need multiples of 4, and mipmaps stay clean
-  const pot = 2 ** Math.ceil(Math.log2(rgba.width));
-  const w = Math.min(MAX[tier](key), pot);
-  const h = w / 2;
-  const png = await sharp(rgba.data, {
-    raw: { width: rgba.width, height: rgba.height, channels: 4 },
+const raw = (img) =>
+  sharp(img.data, {
+    raw: { width: img.width, height: img.height, channels: 4 },
     limitInputPixels: false,
-  })
-    .resize(w, h, { fit: 'fill', kernel: 'lanczos3' })
-    .png({ compressionLevel: 1 })
-    .toBuffer();
-  mkdirSync(resolve(OUT, tier), { recursive: true });
-  const out = resolve(OUT, tier, `${key}.ktx2`);
-  if (toktx) {
-    const tmp = resolve(tmpdir(), `orrery-${key}-${tier}.png`);
-    writeFileSync(tmp, png);
-    execFileSync(
-      'toktx',
-      [
-        '--t2',
-        '--encode',
-        'etc1s',
-        '--clevel',
-        '2',
-        '--qlevel',
-        '160',
-        '--genmipmap',
-        '--assign_oetf',
-        LINEAR(key) ? 'linear' : 'srgb',
-        out,
-        tmp,
-      ],
-      { stdio: 'inherit' },
-    );
-  } else {
-    const ktx = await encodeToKTX2(new Uint8Array(png), {
-      isUASTC: false,
-      qualityLevel: 160,
-      compressionLevel: 2,
-      generateMipmap: true,
-      isSetKTX2SRGBTransferFunc: !LINEAR(key),
-      isPerceptual: !LINEAR(key),
-      imageDecoder: async (buf) => {
-        const { data, info } = await sharp(buf)
-          .ensureAlpha()
-          .raw()
-          .toBuffer({ resolveWithObject: true });
-        return { data: new Uint8Array(data), width: info.width, height: info.height };
-      },
-    });
-    writeFileSync(out, ktx);
-  }
+  });
+
+async function writeHi(key, img) {
+  const w = Math.min(HI_WIDTH(key), img.width);
+  mkdirSync(resolve(OUT, 'hi'), { recursive: true });
+  const out = resolve(OUT, 'hi', `${key}.jpg`);
+  let s = raw(img)
+    .resize(w, w / 2, { kernel: 'lanczos3' })
+    .removeAlpha();
+  if (LINEAR(key)) s = s.greyscale();
+  await s
+    .jpeg({ quality: LINEAR(key) ? 85 : 90, mozjpeg: true, chromaSubsampling: '4:4:4' })
+    .toFile(out);
   return { w, bytes: readFileSync(out).length };
 }
 
+async function writeLo(key, img) {
+  const w = Math.min(LO_WIDTH, img.width);
+  const png = await raw(img)
+    .resize(w, w / 2, { kernel: 'lanczos3' })
+    .png({ compressionLevel: 1 })
+    .toBuffer();
+  mkdirSync(resolve(OUT, 'lo'), { recursive: true });
+  const out = resolve(OUT, 'lo', `${key}.ktx2`);
+  const ktx = await encodeToKTX2(new Uint8Array(png), {
+    isUASTC: false,
+    qualityLevel: 220,
+    compressionLevel: 2,
+    generateMipmap: true,
+    isSetKTX2SRGBTransferFunc: !LINEAR(key),
+    isPerceptual: !LINEAR(key),
+    imageDecoder: async (buf) => {
+      const { data, info } = await sharp(buf)
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      return { data: new Uint8Array(data), width: info.width, height: info.height };
+    },
+  });
+  writeFileSync(out, ktx);
+  return { w, bytes: ktx.length };
+}
+
 const manifestPath = resolve(OUT, 'manifest.json');
-const manifest = existsSync(manifestPath)
-  ? JSON.parse(readFileSync(manifestPath, 'utf8'))
-  : { hi: [], lo: [] };
-const add = (tier, key) => {
-  if (!manifest[tier].includes(key)) manifest[tier].push(key);
-};
+const manifest = { formats: { hi: 'jpg', lo: 'ktx2' }, hi: [], lo: [] };
+if (filter && existsSync(manifestPath)) {
+  const prev = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  manifest.hi = prev.hi ?? [];
+  manifest.lo = prev.lo ?? [];
+}
+if (!filter)
+  for (const t of ['hi', 'lo']) rmSync(resolve(OUT, t), { recursive: true, force: true });
 
 const files = readdirSync(SRC).filter((f) =>
   ['.jpg', '.jpeg', '.png', '.tif', '.tiff'].includes(extname(f).toLowerCase()),
 );
 const jobs = files.map((f) => ({ key: basename(f, extname(f)), file: resolve(SRC, f) }));
-if (jobs.some((j) => j.key === 'earth_day') && !jobs.some((j) => j.key === 'earth_spec'))
-  jobs.push({ key: 'earth_spec', derived: 'earth_day' });
+const dayFile = jobs.find((j) => j.key === 'earth_day')?.file;
+if (dayFile && !jobs.some((j) => j.key === 'earth_spec'))
+  jobs.push({ key: 'earth_spec', derivedFrom: dayFile });
 
 for (const job of jobs) {
   if (filter && !job.key.includes(filter)) continue;
   const t0 = Date.now();
-  const rgba = job.derived
-    ? specFromDay(
-        await load(
-          'earth_day',
-          resolve(
-            SRC,
-            files.find((f) => f.startsWith('earth_day')),
-          ),
-        ),
-      )
-    : await load(job.key, job.file);
-  for (const tier of ['hi', 'lo']) {
-    const r = await encode(job.key, rgba, tier);
-    add(tier, job.key);
-    console.log(`${tier}/${job.key}.ktx2  ${r.w}px  ${(r.bytes / 1e6).toFixed(2)} MB`);
-  }
-  console.log(`  (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  const img = job.derivedFrom
+    ? specFromDay(await load('earth_day', job.derivedFrom, 4096))
+    : await load(job.key, job.file, HI_WIDTH(job.key));
+  const hi = await writeHi(job.key, img);
+  const lo = await writeLo(job.key, img);
+  for (const t of ['hi', 'lo']) if (!manifest[t].includes(job.key)) manifest[t].push(job.key);
+  console.log(
+    `${job.key.padEnd(16)} hi ${hi.w}px ${(hi.bytes / 1e6).toFixed(2)} MB · lo ${lo.w}px ${(lo.bytes / 1e6).toFixed(2)} MB (${((Date.now() - t0) / 1000).toFixed(0)} s)`,
+  );
 }
 manifest.hi.sort();
 manifest.lo.sort();

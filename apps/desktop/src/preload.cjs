@@ -12,4 +12,5 @@ contextBridge.exposeInMainWorld('orreryNative', {
   onUpdateDownloaded: (cb) => ipcRenderer.on('update:downloaded', (_e, info) => cb(info)),
   installUpdate: () => ipcRenderer.send('update:install'),
   toggleFullscreen: () => ipcRenderer.send('window:fullscreen'),
+  toggleMaximize: () => ipcRenderer.send('window:maximize'),
 });

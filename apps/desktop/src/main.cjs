@@ -51,6 +51,7 @@ function createWindow() {
     title: 'Orrery',
     show: false,
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
+    trafficLightPosition: isMac ? { x: 14, y: 12 } : undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -66,11 +67,20 @@ function createWindow() {
   const smoke = process.env.ORRERY_SMOKE_TEST;
   if (smoke) {
     win.webContents.on('console-message', (e) => console.log('[renderer]', e.message ?? e));
-    setTimeout(async () => {
-      const img = await win.webContents.capturePage();
-      fs.writeFileSync(smoke, img.toPNG());
-      app.exit(0);
-    }, 10000);
+    // optional script run before the capture, e.g. ORRERY_SMOKE_EVAL="orrery.flyTo('saturn')"
+    if (process.env.ORRERY_SMOKE_EVAL)
+      setTimeout(
+        () => void win?.webContents.executeJavaScript(process.env.ORRERY_SMOKE_EVAL),
+        4000,
+      );
+    setTimeout(
+      async () => {
+        const img = await win.webContents.capturePage();
+        fs.writeFileSync(smoke, img.toPNG());
+        app.exit(0);
+      },
+      Number(process.env.ORRERY_SMOKE_MS) || 10000,
+    );
   }
 
   const save = () => {
@@ -202,6 +212,11 @@ ipcMain.handle('screenshot:save', async (_e, dataUrl, suggestedName) => {
   return filePath;
 });
 ipcMain.on('window:fullscreen', () => win?.setFullScreen(!win.isFullScreen()));
+ipcMain.on('window:maximize', () => {
+  if (!win) return;
+  if (win.isMaximized()) win.unmaximize();
+  else win.maximize();
+});
 ipcMain.on('update:install', () => autoUpdater.quitAndInstall());
 
 function setupUpdates() {

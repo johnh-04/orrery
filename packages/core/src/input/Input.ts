@@ -17,6 +17,9 @@ export interface InputHandlers {
  */
 export class Input {
   private acc: CameraInput = emptyInput();
+  /** orbit momentum (px per second) carried on after a drag is released */
+  private inertia = { x: 0, y: 0 };
+  private dragging = false;
   private pointers = new Map<
     number,
     {
@@ -79,7 +82,13 @@ export class Input {
     document.body.appendChild(this.stickEl);
   }
 
+  /** stop any coasting rotation (e.g. when a fly-to starts) */
+  stopInertia(): void {
+    this.inertia.x = this.inertia.y = 0;
+  }
+
   private onDown = (e: PointerEvent) => {
+    this.inertia.x = this.inertia.y = 0;
     this.el.setPointerCapture(e.pointerId);
     const side = e.clientX < window.innerWidth / 2 ? 'left' : 'right';
     this.pointers.set(e.pointerId, {
@@ -186,11 +195,13 @@ export class Input {
     if (touchCount <= 1) {
       this.acc.orbitDX += dx;
       this.acc.orbitDY += dy;
+      this.dragging = true;
     }
   };
 
   private onUp = (e: PointerEvent) => {
     clearTimeout(this.longPress);
+    if (this.pointers.size <= 1) this.dragging = false;
     if (this.stick && e.pointerId === this.stick.id) {
       this.stick = undefined;
       this.stickEl.style.display = 'none';
@@ -269,6 +280,21 @@ export class Input {
       if (k.has('Equal') || k.has('NumpadAdd') || k.has('KeyW')) a.zoom *= Math.exp(-2 * dt);
       if (k.has('Minus') || k.has('NumpadSubtract') || k.has('KeyS')) a.zoom *= Math.exp(2 * dt);
     }
+    // inertia: while dragging, track the drag velocity; after release, keep turning and slow down
+    if (mode === 'orbit' || mode === 'surface') {
+      if (this.dragging) {
+        const k = Math.min(1, dt * 20);
+        this.inertia.x += (a.orbitDX / Math.max(dt, 1e-3) - this.inertia.x) * k;
+        this.inertia.y += (a.orbitDY / Math.max(dt, 1e-3) - this.inertia.y) * k;
+      } else if (Math.hypot(this.inertia.x, this.inertia.y) > 2) {
+        a.orbitDX += this.inertia.x * dt;
+        a.orbitDY += this.inertia.y * dt;
+        const decay = Math.exp(-dt * 3.5);
+        this.inertia.x *= decay;
+        this.inertia.y *= decay;
+        this.h.interacted();
+      } else this.inertia.x = this.inertia.y = 0;
+    } else this.inertia.x = this.inertia.y = 0;
     this.pollGamepad(a, dt, mode);
     this.acc = emptyInput();
     return a;

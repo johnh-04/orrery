@@ -32,11 +32,12 @@ import { QUALITY, autoQuality, type Quality } from '../render/quality';
 import { Renderer } from '../render/Renderer';
 import { Sky, loadStarData } from '../render/Sky';
 import { TextureManager } from '../render/textures';
-import { UI } from '../ui/UI';
+import { UI, stepRate } from '../ui/UI';
 import { Ambient } from '../audio/Ambient';
 import { DEFAULT_SETTINGS, VISUAL, type Settings } from './settings';
 
 const SUN_GM = 132712440041.93938;
+const SUN_GAIN = 1.9;
 const tmp = new THREE.Vector3();
 const toV = (v: Vec3, out = new THREE.Vector3()) => out.set(v[0], v[1], v[2]);
 
@@ -83,9 +84,18 @@ export class App {
   private exposureLog = 0;
   private gyroBase?: { cam: THREE.Quaternion; dev: THREE.Quaternion };
   private firstFrame = true;
+  private audioArmed = false;
 
   async start(canvas: HTMLCanvasElement): Promise<void> {
     this.platform = detectPlatform();
+    if (this.platform.shell === 'electron' && this.platform.os === 'macos') {
+      // hidden-inset title bar: give the window a draggable strip beside the traffic lights
+      document.documentElement.classList.add('electron-mac');
+      const bar = document.createElement('div');
+      bar.className = 'titlebar-drag';
+      bar.addEventListener('dblclick', () => window.orreryNative?.toggleMaximize?.());
+      document.body.append(bar);
+    }
     const storage = await createStorage(this.platform);
     this.settings = new Persisted(storage, 'orrery.settings', DEFAULT_SETTINGS);
     await this.settings.load();
@@ -196,7 +206,11 @@ export class App {
           this.lastInteract = performance.now();
           this.dirty = true;
           this.ui.bumpFade(this.camera.mode === 'free' && !this.photo);
-          this.ambient.setMuted(this.settings.value.muted);
+          // first gesture: audio may start now (browser autoplay rules)
+          if (!this.audioArmed) {
+            this.audioArmed = true;
+            this.ambient.setMuted(this.settings.value.muted);
+          }
         },
       },
       this.platform.touch,
@@ -205,8 +219,17 @@ export class App {
     // labels
     for (const def of BODIES) {
       const el = document.createElement('div');
-      el.className = `label ${def.category}`;
+      el.className = `label body ${def.category}`;
       el.textContent = def.name;
+      el.title = `${def.name} — click to select, double-click to fly there`;
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.select(def.id);
+      });
+      el.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        this.flyTo(def.id);
+      });
       this.ui.labels.append(el);
       this.labels.set(def.id, el);
     }
@@ -369,6 +392,7 @@ export class App {
   }
 
   flyTo(id: string): void {
+    this.input?.stopInertia();
     this.select(id);
     this.camera.flyTo(id);
   }
@@ -506,10 +530,10 @@ export class App {
         this.clock.togglePause();
         break;
       case 'BracketRight':
-        (document.querySelector('.tb-row .btn:nth-child(4)') as HTMLButtonElement | null)?.click();
+        this.clock.setRate(stepRate(this.clock.rate, 1));
         break;
       case 'BracketLeft':
-        (document.querySelector('.tb-row .btn:nth-child(2)') as HTMLButtonElement | null)?.click();
+        this.clock.setRate(stepRate(this.clock.rate, -1));
         break;
       case 'KeyN':
         this.clock.now();
@@ -706,8 +730,9 @@ export class App {
       const d = pos.length();
       const pixelRadius = (R / Math.max(d, 1e-9)) * f;
       const trueSunDist = len(st.pos);
+      // SUN_GAIN sets how bright a sunlit surface at 1 AU renders before tone mapping
       const irradiance =
-        def.id === 'sun' ? 1 : 1 / Math.pow(Math.max(trueSunDist, 1e5) / KM_PER_AU, 2);
+        def.id === 'sun' ? 1 : SUN_GAIN / Math.pow(Math.max(trueSunDist, 1e5) / KM_PER_AU, 2);
       v.group.visible = pixelRadius > 0.25;
       if (v.group.visible) {
         v.update({
@@ -722,6 +747,7 @@ export class App {
           simDays: this.t.d,
           now,
           pixelRadius,
+          fill: this.settings.value.nightFill,
         });
       }
       // findability dots
@@ -745,8 +771,8 @@ export class App {
     }
     this.dots.commit(pr);
     // the belts are a statistical representation: keep them subtle at any exposure
-    this.mainBelt.update(sunRel, this.t.d, pr, 1 / Math.pow(totalExposure, 0.85));
-    this.kuiper.update(sunRel, this.t.d, pr, 1 / Math.pow(totalExposure, 0.85));
+    this.mainBelt.update(sunRel, this.t.d, pr, 0.45 / Math.pow(totalExposure, 0.85));
+    this.kuiper.update(sunRel, this.t.d, pr, 0.45 / Math.pow(totalExposure, 0.85));
     this.grid.position.copy(sunRel);
     this.updateOrbits(now, camPos, f);
 
@@ -856,7 +882,7 @@ export class App {
       let op =
         parent.id === 'sun'
           ? 0.45 * (def.id === this.selected ? 1 : closeness)
-          : Math.min(0.45, Math.max(0, (pxOrbit - 15) / 60));
+          : Math.min(0.28, Math.max(0, (pxOrbit - 15) / 80));
       const dBody = len(sub(this.display.get(def.id)!, camPos));
       const rBody = this.displayR.get(def.id)!;
       if (dBody < rBody * 30) op *= Math.max(0, (dBody / rBody - 5) / 25);
@@ -933,7 +959,10 @@ export class App {
       const p = place(el, rel, ok, off);
       if (
         p &&
-        discs.some((c) => c.d < d * 0.999 && Math.hypot(c.x - p[0], c.y - (p[1] - off)) < c.r)
+        discs.some(
+          // the disc plus its atmosphere glow and the label's own width
+          (c) => c.d < d * 0.999 && Math.hypot(c.x - p[0], c.y - (p[1] - off)) < c.r * 1.06 + 40,
+        )
       ) {
         el.style.display = 'none';
         continue;
@@ -957,6 +986,10 @@ export class App {
 
   private updatePanels(near: { id: string; altitude: number }) {
     const free = this.camera.mode === 'free';
+    // the clock advances without notifying every frame: refresh the date/time display here
+    this.ui.updateTime();
+    // free GPU memory of textures no longer needed (iOS WebGL limits)
+    this.textures.collect(performance.now());
     this.ui.updateHud(free, this.camera.currentSpeed, BODY_MAP.get(near.id)!.name, near.altitude);
     const id = this.selected ?? this.camera.focus;
     const st = this.system.get(id)!;

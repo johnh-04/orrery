@@ -66,6 +66,8 @@ export interface VisualUpdate {
   now: number;
   /** projected radius in pixels (for texture LOD) */
   pixelRadius: number;
+  /** night-side fill, 0..0.3 */
+  fill: number;
 }
 
 const m4 = new THREE.Matrix4();
@@ -123,6 +125,7 @@ export class BodyVisual {
           },
           uShineDir: { value: new THREE.Vector3() },
           uShine: { value: 0 },
+          uFill: { value: 0.08 },
           uAtmoColor: { value: new THREE.Color(...(def.atmosphereShell?.color ?? [0, 0, 0])) },
           uAtmoStrength: { value: def.atmosphereShell?.strength ?? 0 },
           uCityLights: { value: def.id === 'earth' ? 1 : 0 },
@@ -235,6 +238,7 @@ export class BodyVisual {
     un.uSunPos.value.copy(u.sunRel);
     un.uSunRadius.value = u.sunRadius;
     un.uIrradiance.value = u.irradiance;
+    un.uFill.value = u.fill;
     this.setOccluders(un, u.occluders);
     if (u.shineDir) {
       un.uShineDir.value.copy(u.shineDir);

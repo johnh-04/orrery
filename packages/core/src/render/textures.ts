@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 
 /**
- * Lazy KTX2/Basis texture manager with two tiers ("hi" = 8K/4K for desktop, "lo" = 2K for phones).
+ * Lazy texture manager with two tiers: "hi" = JPEG 4K (8K Earth) for desktops and tablets, decoded
+ * off the main thread; "lo" = KTX2/Basis 2K for phones (GPU-compressed, small in memory).
  * The list of shipped textures lives in public/textures/manifest.json (written by
  * scripts/textures.mjs). Missing textures simply stay absent and the shaders use their procedural
  * fallback. Textures of bodies that have been tiny on screen for a while are disposed to respect
@@ -18,7 +19,13 @@ interface Entry {
 
 export class TextureManager {
   private loader: KTX2Loader;
-  private manifest: Record<Tier, string[]> = { hi: [], lo: [] };
+  private manifest: Record<Tier, string[]> & { formats: Record<Tier, 'jpg' | 'ktx2'> } = {
+    hi: [],
+    lo: [],
+    formats: { hi: 'ktx2', lo: 'ktx2' },
+  };
+  private bitmapLoader = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'none' });
+  private maxAniso: number;
   private entries = new Map<string, Entry>();
   private base = import.meta.env.BASE_URL;
   onLoaded?: () => void;
@@ -28,12 +35,20 @@ export class TextureManager {
     public tier: Tier,
   ) {
     this.loader = new KTX2Loader().setTranscoderPath(`${this.base}basis/`).detectSupport(renderer);
+    this.maxAniso = Math.min(16, renderer.capabilities.getMaxAnisotropy());
   }
 
   async init(): Promise<void> {
     try {
       const r = await fetch(`${this.base}textures/manifest.json`);
-      if (r.ok) this.manifest = { hi: [], lo: [], ...(await r.json()) };
+      if (r.ok) {
+        const m = await r.json();
+        this.manifest = {
+          hi: m.hi ?? [],
+          lo: m.lo ?? [],
+          formats: { hi: 'ktx2', lo: 'ktx2', ...m.formats },
+        };
+      }
     } catch {
       /* no textures shipped: procedural only */
     }
@@ -52,14 +67,27 @@ export class TextureManager {
     if (e.texture) return e.texture;
     if (!e.loading) {
       const tier: Tier = this.manifest[this.tier].includes(key) ? this.tier : 'lo';
-      e.loading = this.loader
-        .loadAsync(`${this.base}textures/${tier}/${key}.ktx2`)
+      const fmt = this.manifest.formats[tier];
+      const url = `${this.base}textures/${tier}/${key}.${fmt}`;
+      const load: Promise<THREE.Texture> =
+        fmt === 'ktx2'
+          ? this.loader.loadAsync(url)
+          : this.bitmapLoader.loadAsync(url).then((bmp) => {
+              // north is image row 0 = v 0 (no flip), matching the KTX2 tier and the sphere UVs
+              const t = new THREE.Texture(bmp as unknown as HTMLImageElement);
+              t.flipY = false;
+              t.generateMipmaps = true;
+              t.minFilter = THREE.LinearMipmapLinearFilter;
+              t.needsUpdate = true;
+              return t;
+            });
+      e.loading = load
         .then((t) => {
           t.colorSpace =
             key.endsWith('_spec') || key.endsWith('_clouds')
               ? THREE.NoColorSpace
               : THREE.SRGBColorSpace;
-          t.anisotropy = 8;
+          t.anisotropy = this.maxAniso;
           t.wrapS = THREE.RepeatWrapping;
           e!.texture = t;
           this.onLoaded?.();
@@ -77,7 +105,9 @@ export class TextureManager {
   collect(now: number, idleMs = 15000): void {
     for (const [key, e] of this.entries) {
       if (e.texture && now - e.lastWanted > idleMs) {
+        const img = e.texture.image as { close?: () => void } | undefined;
         e.texture.dispose();
+        img?.close?.();
         this.entries.delete(key);
       }
     }
