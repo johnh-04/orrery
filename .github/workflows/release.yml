@@ -31,6 +31,8 @@ jobs:
           node-version: 24
       - id: v
         name: Version, tag and sync checks
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -41,8 +43,14 @@ jobs:
             fi
             echo "release=true" >> "$GITHUB_OUTPUT"
           elif git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
-            echo "::notice::v$VERSION is already released — nothing to do"
-            echo "release=false" >> "$GITHUB_OUTPUT"
+            # tag exists: release only if no GitHub Release was published for it (e.g. a failed run)
+            if gh release view "v$VERSION" >/dev/null 2>&1; then
+              echo "::notice::v$VERSION is already released — nothing to do"
+              echo "release=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "::notice::v$VERSION is tagged but has no release yet — building it"
+              echo "release=true" >> "$GITHUB_OUTPUT"
+            fi
           else
             # new version on main: tag it (a tag pushed with GITHUB_TOKEN does not start another run)
             git config user.name "github-actions[bot]"
@@ -138,7 +146,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      # ubuntu-latest ships the Android SDK (ANDROID_HOME); Gradle installs missing platforms itself
       - run: npm ci
       - name: Build web + sync Capacitor
         run: npm run cap:sync
