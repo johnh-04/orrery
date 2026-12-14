@@ -66,7 +66,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          # Intel pool: the Apple-silicon pool (macos-latest) is often saturated, and electron-builder
+          # makes the same universal (arm64 + x64) .dmg from either architecture
+          - os: macos-15-intel
             script: dist:mac
             name: macOS
           - os: windows-latest

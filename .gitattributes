@@ -2,7 +2,7 @@
 *.bat text eol=crlf
 *.cmd text eol=crlf
 
-# Git LFS — large source images (the shipped .ktx2 textures are small enough for plain git)
+# Textures are plain git files (a few MB each). Use Git LFS only for very large future assets.
 
 # generated / binary
 *.icns binary
