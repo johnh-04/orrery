@@ -284,7 +284,12 @@ jobs:
   publish:
     name: GitHub Release
     needs: [verify, desktop, android, ios]
-    if: needs.verify.outputs.release == 'true'
+    # iOS without signing secrets is only a compile check (no artifact), and macOS runners are
+    # sometimes unavailable: a cancelled iOS job must not block the release, a failed one does
+    if: >-
+      always() && needs.verify.outputs.release == 'true' &&
+      needs.desktop.result == 'success' && needs.android.result == 'success' &&
+      needs.ios.result != 'failure'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
