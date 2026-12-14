@@ -18,25 +18,20 @@ npm run version:sync
 # 3. check
 npm run typecheck && npm run lint && npm test
 
-# 4. commit and tag
+# 4. commit and push — a new version in package.json on main starts .github/workflows/release.yml,
+#    which creates the tag vX.Y.Z itself
 VERSION=$(node -p "require('./package.json').version")
 git commit -am "Release v$VERSION"
-git tag "v$VERSION"
-
-# 5. push the commit and the tag — the tag starts .github/workflows/release.yml
-git push origin main --follow-tags
+git push origin main
 ```
 
-On Windows PowerShell, step 4 is:
-
-```powershell
-$VERSION = node -p "require('./package.json').version"
-git commit -am "Release v$VERSION"; git tag "v$VERSION"
-```
+Pushing a tag yourself still works too (`git tag v$VERSION && git push origin v$VERSION`): the
+workflow then uses that tag. If the tag for the current version already exists, a push to `main`
+releases nothing.
 
 ## What happens next
 
-- `release.yml` checks that the tag equals the version and that every platform is in sync, then
+- `release.yml` checks that every platform is in sync (and, for a pushed tag, that it equals the version), then
   builds macOS (`.dmg` + `.zip`), Windows (`.exe`), Android (`.apk` + `.aab`) and iOS in parallel.
 - It creates the GitHub Release **Orrery x.y.z** with notes generated from the commits and attaches
   every artifact (plus `latest*.yml`, which the desktop auto-updater reads).

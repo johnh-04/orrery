@@ -81,9 +81,19 @@ export default defineConfig(({ mode }) => {
               ],
             },
             workbox: {
-              // fully offline: precache the app shell, data and every texture shipped in /public
-              globPatterns: ['**/*.{js,css,html,svg,png,json,ktx2,wasm,mp3,ogg}'],
-              maximumFileSizeToCacheInBytes: 64 * 1024 * 1024,
+              // offline: the app shell, star data and the KTX2 transcoder are precached; textures are
+              // cached the first time each one is used (precaching both tiers would cost phones ~70 MB)
+              globPatterns: ['**/*.{js,css,html,svg,png,json,wasm}'],
+              globIgnores: ['textures/**'],
+              maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
+              runtimeCaching: [
+                {
+                  urlPattern: ({ url }) =>
+                    url.pathname.includes('/textures/') && url.pathname.endsWith('.ktx2'),
+                  handler: 'CacheFirst',
+                  options: { cacheName: 'orrery-textures', expiration: { maxEntries: 80 } },
+                },
+              ],
               navigateFallback: 'index.html',
               cleanupOutdatedCaches: true,
             },

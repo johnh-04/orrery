@@ -23,34 +23,31 @@ that licence; they keep their own terms. Please keep this file with any redistri
 
 ## Textures
 
-The repository ships **without** image textures; the app draws procedural surfaces until you add
-them with `npm run textures`. The table lists public-domain sources (NASA and USGS images are not
-copyrighted in the United States; credit is requested). Check each page's terms before you
-redistribute, and record the exact file you used.
+The `.ktx2` files in `packages/core/public/textures/` were produced by `npm run textures` from the
+public-domain NASA images below (NASA images are not copyrighted in the United States; NASA asks to
+be credited and not to be implied as endorsing the product). Where NASA's own site was not
+reachable, the identical NASA file was taken from the GitHub repository listed, unmodified.
 
-| Key                                                    | Source (public domain)                                                 | Credit line                              |
-| ------------------------------------------------------ | ---------------------------------------------------------------------- | ---------------------------------------- |
-| `earth_day`                                            | NASA Visible Earth — _Blue Marble: Next Generation_                    | NASA Earth Observatory                   |
-| `earth_night`                                          | NASA Earth Observatory — _Black Marble / Earth at Night_               | NASA Earth Observatory / NOAA NGDC       |
-| `earth_clouds`                                         | NASA Visible Earth — _Blue Marble_ cloud layer                         | NASA Goddard Space Flight Center         |
-| `earth_spec`                                           | derived from the Blue Marble land/water mask (white = water)           | NASA Earth Observatory                   |
-| `moon_day`                                             | NASA Scientific Visualization Studio — _CGI Moon Kit_ (LRO colour map) | NASA's Scientific Visualization Studio   |
-| `mercury_day`                                          | USGS Astrogeology — MESSENGER MDIS global mosaic                       | NASA/JHUAPL/Carnegie Institution/USGS    |
-| `mars_day`                                             | USGS Astrogeology — Viking MDIM 2.1 colourised global mosaic           | NASA/JPL/USGS                            |
-| `jupiter_day`                                          | NASA Photojournal PIA07782 — Cassini global map of Jupiter             | NASA/JPL/Space Science Institute         |
-| `saturn_day`, `saturn_rings`                           | NASA Photojournal — Cassini ISS global map and ring brightness profile | NASA/JPL-Caltech/Space Science Institute |
-| `io_day`, `europa_day`, `ganymede_day`, `callisto_day` | USGS Astrogeology — Voyager/Galileo global mosaics                     | NASA/JPL/USGS                            |
-| `titan_day`                                            | USGS Astrogeology — Cassini ISS global mosaic of Titan                 | NASA/JPL/Space Science Institute/USGS    |
-| `triton_day`                                           | USGS Astrogeology — Voyager 2 mosaic of Triton                         | NASA/JPL/USGS                            |
-| `pluto_day`                                            | NASA/USGS — New Horizons global mosaic of Pluto                        | NASA/JHUAPL/SwRI/USGS                    |
+| Texture keys                                                                                                  | Source image                                                                                | Obtained from                                                                              | Credit                                   |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `earth_day`, `earth_spec` (derived ocean mask)                                                                | Blue Marble (NASA Visible Earth), 4050×2025                                                 | [nasa/virgo](https://github.com/nasa/virgo) `src/virgo/images/earth/earth_4050x2025.png`   | NASA Earth Observatory                   |
+| `earth_night` (city lights extracted)                                                                         | Black Marble 2016, `BlackMarble_2016_3km.jpg`                                               | GitHub mirror SnowingFox/space-engine `assets-src/raw/nasa/`                               | NASA Earth Observatory / Suomi NPP VIIRS |
+| `earth_clouds`                                                                                                | Blue Marble cloud layer, `cloud_combined_8192.png`                                          | GitHub mirror Prograda/Skybolt `Assets/Globe/Environment/Cloud/`                           | NASA Goddard Space Flight Center         |
+| `moon_day`                                                                                                    | LRO colour map `lroc_color_poles_4k.jpg` (CGI Moon Kit, svs.gsfc.nasa.gov/4720)             | [nasa/virgo](https://github.com/nasa/virgo) `src/virgo/images/moon/`                       | NASA's Scientific Visualization Studio   |
+| `mars_day`, `phobos_day`, `deimos_day`                                                                        | NASA 3D Resources — Mars, Phobos, Deimos                                                    | [nasa/NASA-3D-Resources](https://github.com/nasa/NASA-3D-Resources) `Images and Textures/` | NASA/JPL-Caltech/USGS                    |
+| `jupiter_day`, `io_day`, `europa_day`, `ganymede_day`, `callisto_day`                                         | NASA 3D Resources — Jupiter and Galilean moons (Io = “Io (B)”)                              | nasa/NASA-3D-Resources                                                                     | NASA/JPL-Caltech/USGS                    |
+| `saturn_day`, `mimas_day`, `enceladus_day`, `tethys_day`, `dione_day`, `rhea_day`, `titan_day`, `iapetus_day` | NASA 3D Resources — Saturn and moons                                                        | nasa/NASA-3D-Resources                                                                     | NASA/JPL-Caltech/Space Science Institute |
+| `miranda_day`, `ariel_day`, `umbriel_day`, `titania_day`, `oberon_day`                                        | NASA 3D Resources — Uranian moons (Voyager 2; unimaged regions filled with the mean colour) | nasa/NASA-3D-Resources                                                                     | NASA/JPL-Caltech/USGS                    |
+| `neptune_day`, `triton_day`                                                                                   | NASA 3D Resources — Neptune, Triton (Voyager 2; unimaged regions filled)                    | nasa/NASA-3D-Resources                                                                     | NASA/JPL-Caltech/USGS                    |
+| `pluto_day`, `charon_day`                                                                                     | NASA 3D Resources — Pluto, Charon (New Horizons)                                            | nasa/NASA-3D-Resources                                                                     | NASA/JHUAPL/SwRI                         |
 
-Venus, Uranus, Neptune, the dwarf planets other than Pluto and the small moons always use the
-procedural shaders: there are no complete public-domain visible-light maps of their surfaces.
+The Sun, Mercury, Venus (its visible surface is cloud), Uranus, Amalthea, Nereid, the other dwarf
+planets, Halley's nucleus and Saturn's, Uranus' and Neptune's rings use procedural shaders.
 
 ## Software
 
 three.js (MIT) · Vite and vite-plugin-pwa (MIT) · Workbox (MIT) · Electron, electron-builder,
 electron-updater, electron-store (MIT) · Capacitor and plugins (MIT) · KTX-Software / Basis Universal
-transcoder (Apache-2.0) · sharp (Apache-2.0) · png2icons (MIT).
+transcoder (Apache-2.0) · ktx2-encoder (MIT, Basis Universal WASM) · sharp (Apache-2.0) · png2icons (MIT).
 
 The ambient soundtrack is synthesised in real time with Web Audio; it contains no recordings.

@@ -48,6 +48,7 @@
     "eslint": "^9.39.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^16.5.0",
+    "ktx2-encoder": "^0.6.0",
     "png2icons": "^2.0.1",
     "prettier": "^3.10.3",
     "sharp": "^0.35.6",

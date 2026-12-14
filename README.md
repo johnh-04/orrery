@@ -63,12 +63,11 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 - **Node.js 24** (Capacitor 9's CLI requires it; the web and desktop builds also work on Node 22)
 - macOS builds: a Mac with Xcode (latest stable) for iOS; any Mac for the `.dmg`
 - Android: Android Studio (or the SDK) and **JDK 21** (required by Capacitor 9 / Android Gradle Plugin 9)
-- Optional: [Git LFS](https://git-lfs.com) for the textures, [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) to convert textures
+- Optional: [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) (`toktx`) for 8K texture conversion
 
 ```bash
 git clone https://github.com/johnh-04/orrery.git
 cd orrery
-git lfs install && git lfs pull   # textures, if any are committed
 npm ci
 ```
 
@@ -154,7 +153,7 @@ set the domain in Settings → Pages. With the CNAME file present the workflow b
 
 - **CI** (`ci.yml`, on pull requests and `main`): version sync check, typecheck, lint, Prettier,
   Vitest (ephemeris/rotation vs Horizons fixtures), web builds.
-- **Release** (`release.yml`, on tags `v*.*.*`): macOS `.dmg`/`.zip`, Windows `.exe`, Android
+- **Release** (`release.yml`, on a new version in `package.json` pushed to `main`, or on tags `v*.*.*`): macOS `.dmg`/`.zip`, Windows `.exe`, Android
   `.apk`/`.aab`, iOS (signed `.ipa` + optional TestFlight upload when secrets exist, otherwise an
   unsigned compile check) — all attached to a GitHub Release with generated notes.
 - **Auto-update**: the desktop app checks GitHub Releases (`electron-updater`) and shows an
@@ -163,11 +162,16 @@ set the domain in Settings → Pages. With the CNAME file present the workflow b
 
 ## Textures
 
-The app ships with **procedural fallback surfaces** for every body, so it works without any image.
-To use real NASA/USGS maps put the sources in `assets/textures-src/` and run `npm run textures`
-(needs `toktx`); it writes KTX2/Basis files in two tiers (8K/4K desktop, 2K phones) plus a manifest,
-stored with Git LFS. Sources and licences: [CREDITS.md](CREDITS.md). Textures are loaded lazily when a
-body is large on screen and disposed when it has been tiny for a while (iOS WebGL memory limits).
+Real NASA maps (Blue Marble, Black Marble, Blue Marble clouds, LRO Moon, Mars, Jupiter, Saturn, the
+Galilean moons, Saturn's and Uranus' moons, Triton, Pluto, Charon) ship as KTX2/Basis ETC1S in two
+tiers: `hi` (4K, desktop) and `lo` (2K, phones). They load lazily when a body is large on screen,
+are cached by the service worker on first use (offline afterwards) and are disposed when a body has
+been tiny for a while (iOS WebGL memory limits). Bodies without a public-domain map use procedural
+shaders. Sources and credits: [CREDITS.md](CREDITS.md).
+
+To regenerate or add maps put equirectangular images in `assets/textures-src/<key>.jpg|png` and run
+`npm run textures` (uses `toktx` if installed — which also enables 8K Earth maps — otherwise a
+bundled WASM encoder).
 
 ## Controls
 

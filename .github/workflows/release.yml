@@ -1,12 +1,18 @@
 name: Release
 
-# Push a tag like v1.2.3 (see RELEASING.md). Every artifact is attached to a GitHub Release with
-# notes generated from the commits. All signing secrets are optional: without them the workflow
-# still succeeds and produces unsigned builds (iOS: a compile check only).
+# Two ways to release (see RELEASING.md), both end in a GitHub Release with every artifact attached
+# and notes generated from the commits:
+#   • push a tag like v1.2.3, or
+#   • push to main a commit that changes the version in package.json: if tag vX.Y.Z does not exist
+#     yet, this workflow creates it and releases.
+# All signing secrets are optional: without them the workflow still succeeds and produces unsigned
+# builds (iOS: a compile check only).
 
 on:
   push:
     tags: ['v*.*.*']
+    branches: [main]
+    paths: ['package.json', '.github/workflows/release.yml']
   workflow_dispatch:
 
 permissions:
@@ -17,23 +23,37 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - id: v
-        name: Tag matches package.json
+        name: Version, tag and sync checks
         run: |
           VERSION=$(node -p "require('./package.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$VERSION" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version $VERSION"; exit 1
-          fi
           node scripts/version-sync.mjs --check
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            if [ "${GITHUB_REF_NAME}" != "v$VERSION" ]; then
+              echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version $VERSION"; exit 1
+            fi
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "::notice::v$VERSION is already released — nothing to do"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            # new version on main: tag it (a tag pushed with GITHUB_TOKEN does not start another run)
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag "v$VERSION" && git push origin "v$VERSION"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
 
   desktop:
     needs: verify
+    if: needs.verify.outputs.release == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -100,6 +120,7 @@ jobs:
 
   android:
     needs: verify
+    if: needs.verify.outputs.release == 'true'
     name: Android (APK + AAB)
     runs-on: ubuntu-latest
     env:
@@ -150,6 +171,7 @@ jobs:
 
   ios:
     needs: verify
+    if: needs.verify.outputs.release == 'true'
     name: iOS
     runs-on: macos-latest
     env:
@@ -254,6 +276,7 @@ jobs:
   publish:
     name: GitHub Release
     needs: [verify, desktop, android, ios]
+    if: needs.verify.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -263,8 +286,8 @@ jobs:
       - run: ls -la artifacts
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', needs.verify.outputs.version) }}
+          tag_name: v${{ needs.verify.outputs.version }}
           name: Orrery ${{ needs.verify.outputs.version }}
           generate_release_notes: true
-          draft: ${{ github.ref_type != 'tag' }}
+          draft: false
           files: artifacts/*

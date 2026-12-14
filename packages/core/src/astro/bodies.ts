@@ -532,6 +532,7 @@ export const BODIES: BodyDef[] = [
       'Orbits Mars three times a day.',
       'Spirals inward ~1.8 m per century; it will break up in ~50 million years.',
     ],
+    textures: { day: true },
     procedural: P('cratered', '#6e655c', '#4c453f', '#8a8178', 7),
   },
   {
@@ -558,6 +559,7 @@ export const BODIES: BodyDef[] = [
       'From Mars it looks like a bright star.',
       'Its surface is smoothed by a thick regolith blanket.',
     ],
+    textures: { day: true },
     procedural: P('cratered', '#7a7066', '#5a524a', '#95897d', 8),
   },
   {
@@ -749,6 +751,7 @@ export const BODIES: BodyDef[] = [
       'Herschel crater is a third of Mimas’ diameter.',
       'Clears the Cassini Division through a 2:1 resonance.',
     ],
+    textures: { day: true },
     procedural: P('cratered', '#c9c7c2', '#9a9893', '#e5e3de', 16),
   },
   {
@@ -774,6 +777,7 @@ export const BODIES: BodyDef[] = [
       'The most reflective body in the Solar System.',
       'Geysers at its south pole feed Saturn’s E ring.',
     ],
+    textures: { day: true },
     procedural: P('icy', '#f4f6f8', '#cfd8e0', '#ffffff', 17),
   },
   {
@@ -799,6 +803,7 @@ export const BODIES: BodyDef[] = [
       'Made almost entirely of water ice.',
       'Ithaca Chasma runs three-quarters of the way around it.',
     ],
+    textures: { day: true },
     procedural: P('icy', '#e6e4df', '#bdbab3', '#f7f5f0', 18),
   },
   {
@@ -824,6 +829,7 @@ export const BODIES: BodyDef[] = [
       'Bright ice cliffs streak its trailing hemisphere.',
       'Shares its orbit with two small Trojan moons.',
     ],
+    textures: { day: true },
     procedural: P('icy', '#d6d3cd', '#a9a59e', '#efece6', 19),
   },
   {
@@ -846,6 +852,7 @@ export const BODIES: BodyDef[] = [
     temperature: '−174 °C (day) to −220 °C (night)',
     atmosphere: 'Very thin O₂/CO₂',
     facts: ['Saturn’s second-largest moon.', 'An icy body with a small rocky fraction.'],
+    textures: { day: true },
     procedural: P('cratered', '#cfcbc4', '#a29d95', '#e8e5df', 20),
   },
   {
@@ -899,6 +906,7 @@ export const BODIES: BodyDef[] = [
       'One hemisphere is as dark as coal, the other as bright as snow.',
       'An equatorial ridge up to 20 km high wraps around it.',
     ],
+    textures: { day: true },
     procedural: P('icy', '#e0dcd2', '#2e241b', '#b0a796', 22),
   },
   {
@@ -949,6 +957,7 @@ export const BODIES: BodyDef[] = [
       'Verona Rupes may be the tallest cliff in the Solar System (~20 km).',
       'A patchwork surface of grooved “coronae”.',
     ],
+    textures: { day: true },
     procedural: P('icy', '#b9b8b4', '#8b8a86', '#d6d5d0', 24),
   },
   {
@@ -971,6 +980,7 @@ export const BODIES: BodyDef[] = [
     temperature: '−213 °C mean',
     atmosphere: 'None',
     facts: ['The brightest and possibly youngest surface among Uranus’ large moons.'],
+    textures: { day: true },
     procedural: P('icy', '#c8c6c1', '#9a9893', '#e0dfda', 25),
   },
   {
@@ -993,6 +1003,7 @@ export const BODIES: BodyDef[] = [
     temperature: '−198 °C mean',
     atmosphere: 'None',
     facts: ['The darkest of Uranus’ large moons.', 'A bright ring, Wunda, sits on its equator.'],
+    textures: { day: true },
     procedural: P('cratered', '#6e6c69', '#4d4b48', '#8c8a86', 26),
   },
   {
@@ -1015,6 +1026,7 @@ export const BODIES: BodyDef[] = [
     temperature: '−203 °C mean',
     atmosphere: 'None detected',
     facts: ['The largest moon of Uranus.', 'Huge fault valleys cut across its surface.'],
+    textures: { day: true },
     procedural: P('cratered', '#a9a39b', '#7b766f', '#c8c2ba', 27),
   },
   {
@@ -1040,6 +1052,7 @@ export const BODIES: BodyDef[] = [
       'The outermost of Uranus’ major moons.',
       'Many craters have dark material on their floors.',
     ],
+    textures: { day: true },
     procedural: P('cratered', '#9c948b', '#6f6860', '#bdb5ab', 28),
   },
   {
@@ -1063,6 +1076,7 @@ export const BODIES: BodyDef[] = [
       'Has the fastest winds measured in the Solar System: ~2,100 km/h.',
       'Was found by mathematics (Le Verrier, Adams) before it was observed in 1846.',
     ],
+    textures: { day: true },
     procedural: P('ice-giant', '#3f66d6', '#2a48a8', '#6d8ff0', 29),
     atmosphereShell: { color: [0.35, 0.55, 1.0], strength: 1.1, height: 0.03 },
     rings: { inner: 40900, outer: 63000, style: 'neptune' },
@@ -1173,6 +1187,7 @@ export const BODIES: BodyDef[] = [
       'Half the size of Pluto — the pair is often called a double dwarf planet.',
       'Its reddish north pole, Mordor Macula, is stained by gas escaping Pluto.',
     ],
+    textures: { day: true },
     procedural: P('cratered', '#a8a39d', '#6f625a', '#c6c1ba', 33),
   },
   {
